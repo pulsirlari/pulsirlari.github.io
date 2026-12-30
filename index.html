@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Byudjet va qarz hisoblagichi</title>
+<meta name="claude:search" content="Phone calculator in Uzbek with two views: a monthly budget split by the 50/30/20 rule with spending entries, and a loan calculator showing monthly payment, total and overpayment. Dark green and gold, large number fields. Also: byudjet jadvali, kredit kalkulyatori, loan calculator.">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1a13);--ink:light-dark(#12261c,#eef3ea);--soft:light-dark(#4d5f55,#a9bbb0);--field:light-dark(#f4efdf,#173226);--line:light-dark(#d9d3bf,#2b4a3a);--bad:light-dark(#b3261e,#ff9c8f);--bar:light-dark(#0e3524,#d9b45a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Sofia Sans",system-ui,sans-serif;overflow-x:clip}
+header,main,footer{padding:20px max(16px,calc(50vw - 270px))}
+header{background:#0e3524;color:#fff;padding-bottom:26px}
+h1{font-size:20px;font-weight:600;margin:0 0 14px}h2{font-size:20px;margin:28px 0 4px}p{margin:6px 0}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#08251a;border-radius:12px;padding:5px;margin-bottom:22px}
+nav a{color:#fff;text-align:center;text-decoration:none;font-weight:600;padding:11px;border-radius:8px}
+nav a[aria-current]{background:#d9b45a;color:#12261c}
+label{display:block}header label,.k label{font-size:16px;margin-top:14px}
+input,select{width:100%;min-height:52px;font:600 20px "Sofia Sans",system-ui,sans-serif;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:8px 14px;margin-top:4px}
+header input,header select{background:#fff;color:#12261c;border:0}header #inc,header #sum{font-size:30px;font-weight:800;min-height:62px}
+:focus-visible{outline:3px solid #d9b45a;outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g{padding:16px 0;border-bottom:1px solid var(--line)}.g div{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.g strong{font-size:26px;font-weight:800;white-space:nowrap}.g small,small{font-size:15px;color:var(--soft)}
+.t{height:10px;border-radius:5px;background:var(--field);margin:8px 0;overflow:hidden}.t i{display:block;height:100%;background:var(--bar);border-radius:5px}
+.bad{color:var(--bad)!important;font-weight:600}.t i.bad{background:var(--bad)}
+.r{display:grid;grid-template-columns:1fr 160px;gap:12px;align-items:center;margin-top:8px}.r input{margin:0;text-align:right}
+output{display:block;font-size:44px;font-weight:800;line-height:1.1}
+summary{padding:14px 0;font-weight:600;cursor:pointer}
+button{font:600 17px "Sofia Sans",system-ui,sans-serif;color:inherit;background:none;border:1px solid var(--line);border-radius:10px;min-height:48px;padding:8px 18px;margin-top:22px;cursor:pointer}
+footer{color:var(--soft);font-size:15px;padding-bottom:40px}footer a{color:inherit}[hidden]{display:none!important}
+</style></head><body>
+<header><h1>Pul sirlari hisoblagichi</h1>
+<nav><a href="#byudjet">Byudjet</a><a href="#qarz">Qarz</a></nav>
+<div class="b"><label for="inc">Oylik daromad, so'm</label><input id="inc" inputmode="numeric" autocomplete="off"></div>
+<div class="q" hidden><label for="sum" style="margin-top:0">Qarz summasi, so'm</label><input id="sum" inputmode="numeric" autocomplete="off">
+<div class="two"><label for="rate">Foiz, %<input id="rate" inputmode="decimal" autocomplete="off"></label><label for="per">Foiz turi<select id="per"><option value="1">oyiga</option><option value="12">yiliga</option></select></label></div>
+<label for="mon">Necha oyga<input id="mon" inputmode="numeric" autocomplete="off"></label></div></header>
+<main><section class="b"><div id="groups"></div>
+<details><summary>Ulushlarni o'zgartirish</summary><div id="shares"></div><p id="warn" class="bad" hidden>Ulushlar jami 100% bo'lishi kerak.</p></details>
+<h2>Bu oy qancha ketdi?</h2><p><small>Summalar misol uchun. O'zingiznikini yozing.</small></p><div id="spend"></div>
+<button id="clear">Xarajatlarni tozalash</button></section>
+<section class="q" hidden><small>Oylik to'lov</small><output id="pay"></output>
+<div class="g"><div><span>Jami qaytarasiz</span><strong id="tot"></strong></div></div>
+<div class="g"><div><span>Shundan ortiqcha to'lov</span><strong id="over"></strong></div><div class="t"><i id="obar"></i></div><small id="osay"></small></div>
+<p><small>Har oy bir xil to'lov uchun taxminiy hisob. Shartnomada boshqa to'lov va jarimalar ham bo'lishi mumkin.</small></p></section></main>
+<footer>Yozganlaringiz faqat shu telefonda qoladi. Moliyaviy maslahat emas.<br>Telegram: <a href="https://t.me/pulsirlari">@pulsirlari</a></footer>
+<script>{
+const $=i=>document.getElementById(i),KEY='pulsirlari1';
+const G=[['Zarur xarajatlar','p0'],['Xohishlar','p1'],["Jamg'arma yoki qarz",'p2']];
+const S=[['Uy, ijara',0,1000000],['Oziq-ovqat',0,1000000],['Kommunal',0,200000],["Yo'l, benzin",0,250000],['Boshqa zarur',0,0],['Kafe, dam olish',1,900000],['Kiyim',1,450000],['Boshqa xohish',1,300000],["Jamg'arma",2,900000],["Qarz to'lovi",2,0]];
+let V={inc:'5000000',p0:'50',p1:'30',p2:'20',sum:'10000000',rate:'3',per:'1',mon:'12'};S.forEach((s,i)=>V['s'+i]=String(s[2]||''));
+const DEC=['rate','p0','p1','p2'],fmt=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g,'\u00a0');
+const num=k=>+String(V[k]).replace(',','.')||0,show=k=>DEC.includes(k)||k=='per'?V[k]:V[k]===''?'':fmt(+V[k]);
+$('groups').innerHTML=G.map((g,i)=>`<div class="g"><div><span>${g[0]}</span><strong id="r${i}"></strong></div><div class="t"><i id="b${i}"></i></div><small id="l${i}"></small></div>`).join('');
+$('shares').innerHTML=G.map(g=>`<div class="r"><label for="${g[1]}">${g[0]}, %</label><input id="${g[1]}" inputmode="decimal" autocomplete="off"></div>`).join('');
+$('spend').innerHTML=S.map((s,i)=>(i&&S[i-1][1]==s[1]?'':`<p style="margin-top:20px"><small>${G[s[1]][0]}</small></p>`)+`<div class="r"><label for="s${i}">${s[0]}</label><input id="s${i}" inputmode="numeric" autocomplete="off" placeholder="0"></div>`).join('');
+const draw=()=>{
+ G.forEach((g,i)=>{const plan=num('inc')*num(g[1])/100,got=S.reduce((a,s,j)=>a+(s[1]==i?num('s'+j):0),0),d=plan-got,bad=i<2&&d<-.5;
+  $('r'+i).textContent=fmt(plan);$('b'+i).style.width=Math.min(100,plan?got/plan*100:got?100:0)+'%';$('b'+i).className=$('l'+i).className=bad?'bad':'';
+  $('l'+i).textContent=fmt(got)+(i<2?' ketdi, ':" ajratildi, ")+(bad?fmt(-d)+' oshib ketdi':d>.5?fmt(d)+(i<2?' qoldi':' yetmayapti'):'reja bajarildi')});
+ $('warn').hidden=Math.abs(num('p0')+num('p1')+num('p2')-100)<.01;
+ const P=num('sum'),r=num('rate')/100/num('per'),n=Math.min(600,Math.floor(num('mon'))),ok=P>0&&n>0,pay=!ok?0:r?P*r/(1-(1+r)**-n):P/n,over=pay*n-P;
+ $('pay').textContent=ok?fmt(pay)+" so'm":'—';$('tot').textContent=ok?fmt(pay*n):'—';$('over').textContent=ok?fmt(over):'—';
+ $('obar').style.width=(ok?Math.min(100,over/P*100):0)+'%';$('osay').textContent=ok?`Olgan pulingizning ${(over/P*100).toFixed(1).replace('.',',')} foizi`:"Summa va muddatni yozing"};
+const fill=()=>{for(const k in V)$(k).value=show(k);draw()};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(V))}catch{}};
+addEventListener('input',e=>{const el=e.target,k=el.id;if(!(k in V))return;
+ if(k=='per'||DEC.includes(k)){V[k]=k=='per'?el.value:el.value=el.value.replace(/[^\d.,]/g,'').slice(0,6)}
+ else{const left=el.value.slice(0,el.selectionStart).replace(/\D/g,'').length;V[k]=el.value.replace(/\D/g,'').slice(0,12);el.value=show(k);
+  let p=0,c=0;while(c<left&&p<el.value.length)if(/\d/.test(el.value[p++]))c++;el.setSelectionRange(p,p)}
+ draw();save()});
+$('clear').onclick=()=>{S.forEach((s,i)=>V['s'+i]='');fill();save();$('s0').focus()};
+const go=()=>{const q=location.hash=='#qarz';document.querySelectorAll('.q').forEach(e=>e.hidden=!q);document.querySelectorAll('.b').forEach(e=>e.hidden=q);
+ document.querySelectorAll('nav a').forEach((a,i)=>i==q?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))};
+addEventListener('hashchange',go);go();
+const take=o=>{for(const k in V)if(typeof o?.[k]=='string')V[k]=o[k]};
+try{take(JSON.parse(localStorage.getItem(KEY)))}catch{}fill();
+const h=window.claude?.hot;h?.snapshot?.(()=>V);h?.ready?.(d=>{take(d);fill()});
+}</script></body></html>
